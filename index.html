@@ -473,8 +473,12 @@
             border-radius: 50%; cursor: pointer; line-height: 1;
         }
         .revenue-panel-close:hover { background: rgba(255,255,255,0.3); }
-        .revenue-total-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 22px; opacity: 0.9; }
-        .revenue-total-amount { font-size: 2.3rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+        .revenue-headline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 22px; }
+        .revenue-total-label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.9; }
+        .revenue-monthly-due { border-left: 1px solid rgba(255,255,255,0.35); padding-left: 12px; text-align: right; }
+        .revenue-monthly-due-label { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
+        .revenue-monthly-due-amount { font-size: 1.05rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .revenue-total-amount { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .revenue-panel-body { padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 14px; }
         .revenue-card { border-radius: 18px; padding: 16px 18px; border: 1px solid #e2e8f0; }
         .revenue-card.rental  { background: #f0fdf4; border-color: #bbf7d0; }
@@ -847,12 +851,14 @@
         <button class="revenue-panel-close" id="closeRevenuePanel" aria-label="Close">&times;</button>
         <h2>💰 Revenue Collected</h2>
         <div class="sub" id="revenueUpdated">All-time totals across all vendors</div>
-        <div class="revenue-total-label">Total Revenue</div>
-        <div class="revenue-total-amount" id="revTotal">RM 0.00</div>
+        <div class="revenue-headline">
+            <div><div class="revenue-total-label">Total Collected</div><div class="revenue-total-amount" id="revTotal">RM 0.00</div></div>
+            <div class="revenue-monthly-due"><div class="revenue-monthly-due-label" id="revMonthlyDueLabel">Rent Due This Month</div><div class="revenue-monthly-due-amount" id="revMonthlyDue">RM 0.00</div></div>
+        </div>
     </div>
     <div class="revenue-panel-body">
         <div class="revenue-card rental">
-            <div class="rc-label">🏪 Rental Collected</div>
+            <div class="rc-label">🏪 Rental Collected (All Time)</div>
             <div class="rc-amount" id="revRental">RM 0.00</div>
             <div class="rc-meta" id="revRentalMeta"></div>
         </div>
@@ -3160,24 +3166,43 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
             const btn = document.getElementById('revRefreshBtn');
             btn.disabled = true; btn.textContent = '⏳ Loading...';
             try {
-                const [rentals, deposits] = await Promise.all([
+                const [rentals, deposits, vendors] = await Promise.all([
                     fetchAllRows('vendor_payments', 'vendor_id, month, amount'),
-                    fetchAllRows('vendor_deposit_payments', 'vendor_id, amount')
+                    fetchAllRows('vendor_deposit_payments', 'vendor_id, amount'),
+                    fetchAllRows('vendors', 'id, monthly_rental, deposit, tenancy_start, tenancy_end')
                 ]);
                 const sum = rows => rows.reduce((t, r) => t + (parseFloat(r.amount) || 0), 0);
                 const rentalTotal = sum(rentals);
                 const depositTotal = sum(deposits);
+                const thisMonth = getCurrentMonthString();
+                const rentalTerms = vendors.filter(v => v.tenancy_start && v.tenancy_end);
+                const paymentByVendorMonth = new Map();
+                rentals.forEach(p => {
+                    const key = `${p.vendor_id}|${p.month}`;
+                    paymentByVendorMonth.set(key, (paymentByVendorMonth.get(key) || 0) + (parseFloat(p.amount) || 0));
+                });
+                let rentalDueThisMonth = 0;
+                let rentalPaidThisMonth = 0;
+                rentalTerms.forEach(v => {
+                    const dueMonths = getRentalMonthWindow(v);
+                    if (!dueMonths.includes(thisMonth)) return;
+                    rentalDueThisMonth += parseFloat(v.monthly_rental) || 0;
+                    rentalPaidThisMonth += paymentByVendorMonth.get(`${v.id}|${thisMonth}`) || 0;
+                });
+                const rentalRemaining = Math.max(0, rentalDueThisMonth - rentalPaidThisMonth);
+                const depositRequired = vendors.reduce((total, v) => total + (parseFloat(v.deposit) || 0), 0);
                 const total = rentalTotal + depositTotal;
 
-                const thisMonth = getCurrentMonthString();
                 const monthRows = rentals.filter(r => r.month === thisMonth);
                 const monthTotal = sum(monthRows);
 
                 document.getElementById('revTotal').textContent = money(total);
+                document.getElementById('revMonthlyDue').textContent = money(rentalDueThisMonth);
+                document.getElementById('revMonthlyDueLabel').textContent = `Rent Due ${getMonthLabel(thisMonth)}`;
                 document.getElementById('revRental').textContent = money(rentalTotal);
                 document.getElementById('revDeposit').textContent = money(depositTotal);
-                document.getElementById('revRentalMeta').textContent = `${rentals.length} payment${rentals.length !== 1 ? 's' : ''} recorded`;
-                document.getElementById('revDepositMeta').textContent = `${deposits.length} payment${deposits.length !== 1 ? 's' : ''} recorded`;
+                document.getElementById('revRentalMeta').textContent = `Remaining for ${getMonthLabel(thisMonth)}: ${money(rentalRemaining)} of ${money(rentalDueThisMonth)} due this month`;
+                document.getElementById('revDepositMeta').textContent = `Remaining: ${money(Math.max(0, depositRequired - depositTotal))} of ${money(depositRequired)} total · ${vendors.length} vendor${vendors.length !== 1 ? 's' : ''} · ${deposits.length} payment${deposits.length !== 1 ? 's' : ''}`;
                 document.getElementById('revThisMonth').textContent = money(monthTotal);
                 document.getElementById('revThisMonthMeta').textContent = `${getMonthLabel(thisMonth)} · ${monthRows.length} payment${monthRows.length !== 1 ? 's' : ''}`;
 
