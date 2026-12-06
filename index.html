@@ -455,7 +455,7 @@
         }
         .revenue-overlay.active { opacity: 1; pointer-events: auto; }
         .revenue-panel {
-            position: fixed; top: 0; left: 0; height: 100%; width: 400px; max-width: 92vw;
+            position: fixed; top: 0; left: 0; height: 100%; width: 560px; max-width: 94vw;
             background: #fff; z-index: 2600; box-shadow: 20px 0 50px rgba(0,0,0,0.2);
             transform: translateX(-105%); transition: transform 0.3s ease;
             display: flex; flex-direction: column; overflow-y: auto;
@@ -473,12 +473,12 @@
             border-radius: 50%; cursor: pointer; line-height: 1;
         }
         .revenue-panel-close:hover { background: rgba(255,255,255,0.3); }
-        .revenue-headline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 22px; }
+        .revenue-headline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 14px; margin-top: 22px; }
         .revenue-total-label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.9; }
         .revenue-monthly-due { border-left: 1px solid rgba(255,255,255,0.35); padding-left: 12px; text-align: right; }
         .revenue-monthly-due-label { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
         .revenue-monthly-due-amount { font-size: 1.05rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
-        .revenue-total-amount { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .revenue-total-amount { font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .revenue-panel-body { padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 14px; }
         .revenue-card { border-radius: 18px; padding: 16px 18px; border: 1px solid #e2e8f0; }
         .revenue-card.rental  { background: #f0fdf4; border-color: #bbf7d0; }
@@ -854,6 +854,7 @@
         <div class="revenue-headline">
             <div><div class="revenue-total-label">Total Collected</div><div class="revenue-total-amount" id="revTotal">RM 0.00</div></div>
             <div class="revenue-monthly-due"><div class="revenue-monthly-due-label" id="revMonthlyDueLabel">Rent Due This Month</div><div class="revenue-monthly-due-amount" id="revMonthlyDue">RM 0.00</div></div>
+            <div class="revenue-monthly-due"><div class="revenue-monthly-due-label">Deposit Remaining</div><div class="revenue-monthly-due-amount" id="revDepositRemaining">RM 0.00</div></div>
         </div>
     </div>
     <div class="revenue-panel-body">
@@ -3201,8 +3202,9 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
                 document.getElementById('revMonthlyDueLabel').textContent = `Rent Due ${getMonthLabel(thisMonth)}`;
                 document.getElementById('revRental').textContent = money(rentalTotal);
                 document.getElementById('revDeposit').textContent = money(depositTotal);
+                document.getElementById('revDepositRemaining').textContent = money(Math.max(0, depositRequired - depositTotal));
                 document.getElementById('revRentalMeta').textContent = `Remaining for ${getMonthLabel(thisMonth)}: ${money(rentalRemaining)} of ${money(rentalDueThisMonth)} due this month`;
-                document.getElementById('revDepositMeta').textContent = `Remaining: ${money(Math.max(0, depositRequired - depositTotal))} of ${money(depositRequired)} total · ${vendors.length} vendor${vendors.length !== 1 ? 's' : ''} · ${deposits.length} payment${deposits.length !== 1 ? 's' : ''}`;
+                document.getElementById('revDepositMeta').textContent = `Required: ${money(depositRequired)} · ${vendors.length} vendor${vendors.length !== 1 ? 's' : ''} · ${deposits.length} payment${deposits.length !== 1 ? 's' : ''}`;
                 document.getElementById('revThisMonth').textContent = money(monthTotal);
                 document.getElementById('revThisMonthMeta').textContent = `${getMonthLabel(thisMonth)} · ${monthRows.length} payment${monthRows.length !== 1 ? 's' : ''}`;
 
