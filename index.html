@@ -2354,40 +2354,40 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
     <p style="margin-top: 6pt;">IN WITNESS WHEREOF, the Parties have signed this Agreement on the date stated above.</p>
 
     <!-- FOR ASF MANAGEMENT -->
-    <div class="sig-section" style="margin-top: 26pt;">
+    <div class="sig-section" style="margin-top: 16pt;">
         <div class="sig-block-title">FOR ASF MANAGEMENT</div>
         <div class="sig-row"><span class="sig-label">Name:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;TEOH SHEN YEW</span></div>
         <div class="sig-row"><span class="sig-label">NRIC:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;881014355105</span></div>
         <div class="sig-row"><span class="sig-label">Designation:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:230pt;">&nbsp;Director</span></div>
         <div class="sig-row" style="margin-top:6pt;"><span class="sig-label">Company Stamp:</span></div>
 
-        <div style="height:36pt;">&nbsp;</div>
+        <div style="height:26pt;">&nbsp;</div>
 
         <div class="sig-row"><span class="sig-label">Signature:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;</span></div>
         <div class="sig-row"><span class="sig-label">Date:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;${todayDay} ${todayMonth} ${todayYear}</span></div>
     </div>
 
     <!-- THE VENDOR -->
-    <div class="sig-section" style="margin-top: 28pt;">
+    <div class="sig-section" style="margin-top: 16pt;">
         <div class="sig-block-title">THE VENDOR</div>
         <div class="sig-row"><span class="sig-label">Name:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;${escapeHtml(vendorFullName || vendorName)}</span></div>
         <div class="sig-row"><span class="sig-label">NRIC:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;${escapeHtml(vendorNric || '____________________')}</span></div>
         <div class="sig-row"><span class="sig-label">Company Name:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:220pt;">&nbsp;${escapeHtml(vendorName)}</span></div>
         <div class="sig-row"><span class="sig-label">Company Reg. No.:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:200pt;">&nbsp;${escapeHtml(vendorSsm || '____________________')}</span></div>
 
-        <div style="height:36pt;">&nbsp;</div>
+        <div style="height:26pt;">&nbsp;</div>
 
         <div class="sig-row"><span class="sig-label">Signature:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;</span></div>
         <div class="sig-row"><span class="sig-label">Date:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;${todayDay} ${todayMonth} ${todayYear}</span></div>
     </div>
 
     <!-- WITNESS -->
-    <div class="sig-section" style="margin-top: 28pt;">
+    <div class="sig-section" style="margin-top: 16pt;">
         <div class="sig-block-title" style="text-align: left;">WITNESS</div>
         <div class="sig-row"><span class="sig-label">Name:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;</span></div>
         <div class="sig-row"><span class="sig-label">NRIC No.:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;</span></div>
 
-        <div style="height:36pt;">&nbsp;</div>
+        <div style="height:26pt;">&nbsp;</div>
 
         <div class="sig-row"><span class="sig-label">Signature:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;</span></div>
         <div class="sig-row"><span class="sig-label">Date:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;${todayDay} ${todayMonth} ${todayYear}</span></div>
@@ -2421,6 +2421,45 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
 </html>`;
     }
 
+    // ---- "Owner / Tenant" signing box shown at the bottom right of every page ----
+    const SIGN_BOX = `<table class="sign-box" align="right" border="1" cellspacing="0" cellpadding="2" style="border-collapse:collapse; width:170pt; font-size:8.5pt;">
+        <tr><td width="50%" align="center" style="border:1px solid #000; text-align:center;"><b>Owner</b></td><td width="50%" align="center" style="border:1px solid #000; text-align:center;"><b>Tenant</b></td></tr>
+        <tr><td style="border:1px solid #000; height:36pt;">&nbsp;<br>&nbsp;<br>&nbsp;</td><td style="border:1px solid #000; height:36pt;">&nbsp;</td></tr>
+    </table>`;
+
+    // PDF: a zero @page margin leaves the browser no room for its own date / web address
+    // lines. The repeating table head and foot supply the page margins instead.
+    function toPdfHtml(html) {
+        const css = `<style>
+            @page { size: A4; margin: 0; }
+            table.page-frame { width: 100%; border-collapse: collapse; }
+            table.page-frame > thead > tr > td { height: 2.2cm; padding: 0; }
+            table.page-frame > tfoot > tr > td { height: 3cm; padding: 0; }
+            table.page-frame > tbody > tr > td { padding: 0 2cm; vertical-align: top; }
+            table.page-frame > tbody > tr { break-inside: auto; page-break-inside: auto; }
+            .page-sign { position: fixed; right: 1.2cm; bottom: 0.8cm; }
+        </style></head>`;
+        return html
+            .replace('</head>', () => css)
+            .replace('<body>', () => `<body><div class="page-sign">${SIGN_BOX}</div>
+                <table class="page-frame"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>`)
+            .replace('</body>', () => '</td></tr></tbody></table></body>');
+    }
+
+    // Word: the box goes in a real page footer, which Word repeats on every page.
+    function toWordHtml(html) {
+        const css = `<style>
+            @page WordSection1 { size: 595.3pt 841.9pt; margin: 2.2cm 2cm 2.8cm 2cm; mso-footer-margin: 0.8cm; mso-footer: f1; }
+            div.WordSection1 { page: WordSection1; }
+            table#hdrftrtbl { margin: 0 0 0 900in; width: 1px; height: 1px; overflow: hidden; }
+        </style></head>`;
+        return html
+            .replace('<html>', () => '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">')
+            .replace('</head>', () => '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->' + css)
+            .replace('<body>', () => '<body><div class="WordSection1">')
+            .replace('</body>', () => `<table id="hdrftrtbl"><tr><td><div style="mso-element:footer" id="f1">${SIGN_BOX}</div></td></tr></table></div></body>`);
+    }
+
     function downloadTenancyAgreement(format) {
         if (!selectedVendor) {
             showToast('No vendor selected', true);
@@ -2439,10 +2478,10 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
         const safeUnit = (selectedVendor.unit || 'Unit').replace(/[^a-z0-9]/gi, '_');
         const fileName = `Vendor_Rental_Agreement_${safeName}_${safeUnit}`;
         if (format === 'pdf') {
-            printAgreementAsPdf(html, fileName);
+            printAgreementAsPdf(toPdfHtml(html), fileName);
             return;
         }
-        const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+        const blob = new Blob(['\ufeff', toWordHtml(html)], { type: 'application/msword' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
