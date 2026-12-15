@@ -2349,7 +2349,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
 <div class="sub-clause"><span class="num">15.2</span>Any amendments shall be made in writing and signed or acknowledged by both Parties.</div>
 <div class="sub-clause"><span class="num">15.3</span>If any provision is found to be invalid or unenforceable, the remaining provisions shall remain in effect.</div>
 
-<div>
+<div class="sig-page">
     <p class="clause-title" style="page-break-before: always; text-align: center; text-decoration: none;">SIGNATURES</p>
     <p style="margin-top: 6pt;">IN WITNESS WHEREOF, the Parties have signed this Agreement on the date stated above.</p>
 
@@ -2392,7 +2392,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
         <div class="sig-row"><span class="sig-label">Signature:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;</span></div>
         <div class="sig-row"><span class="sig-label">Date:</span><span style="border-bottom:1px solid #000; display:inline-block; min-width:260pt;">&nbsp;${todayDay} ${todayMonth} ${todayYear}</span></div>
     </div>
-</div>
+</div><!--/sig-page-->
 
 <h2 style="margin-top: 0; page-break-before: always;">SCHEDULE A – BOOTH DETAILS</h2>
 <table class="schedule-table">
@@ -2438,8 +2438,15 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
             table.page-frame > tbody > tr > td { padding: 0 2cm; vertical-align: top; }
             table.page-frame > tbody > tr { break-inside: auto; page-break-inside: auto; }
             .page-sign { position: fixed; right: 1.2cm; bottom: 0.8cm; }
+            .cover, .sig-page { position: relative; min-height: 24.4cm; }
+            .sig-page { break-before: page; page-break-before: always; }
+            .sig-page > .clause-title { page-break-before: auto !important; margin-top: 0; }
+            .no-sign { position: absolute; z-index: 10; right: -1.2cm; bottom: -2.6cm; width: 7cm; height: 2.6cm; background: #fff; }
         </style></head>`;
+        const patch = '<div class="no-sign"></div>';
         return html
+            .replace('<div class="cover">', () => '<div class="cover">' + patch)
+            .replace('<div class="sig-page">', () => '<div class="sig-page">' + patch)
             .replace('</head>', () => css)
             .replace('<body>', () => `<body><div class="page-sign">${SIGN_BOX}</div>
                 <table class="page-frame"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>`)
@@ -2449,15 +2456,24 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
     // Word: the box goes in a real page footer, which Word repeats on every page.
     function toWordHtml(html) {
         const css = `<style>
-            @page WordSection1 { size: 595.3pt 841.9pt; margin: 2.2cm 2cm 2.8cm 2cm; mso-footer-margin: 0.8cm; mso-footer: f1; }
+            @page WordSection1 { size: 595.3pt 841.9pt; margin: 2.2cm 2cm 2.8cm 2cm; mso-footer-margin: 0.8cm; mso-footer: f1; mso-title-page: yes; mso-first-footer: f0; }
+            @page WordSection2 { size: 595.3pt 841.9pt; margin: 2.2cm 2cm 2.8cm 2cm; mso-footer-margin: 0.8cm; mso-footer: f0; }
+            @page WordSection3 { size: 595.3pt 841.9pt; margin: 2.2cm 2cm 2.8cm 2cm; mso-footer-margin: 0.8cm; mso-footer: f1; }
+            div.WordSection2 { page: WordSection2; }
+            div.WordSection3 { page: WordSection3; }
             div.WordSection1 { page: WordSection1; }
             table#hdrftrtbl { margin: 0 0 0 900in; width: 1px; height: 1px; overflow: hidden; }
         </style></head>`;
+        const newSection = '<br clear="all" style="page-break-before:always; mso-break-type:section-break">';
         return html
+            .replace('<div class="sig-page">', () => `</div>${newSection}<div class="WordSection2"><div class="sig-page">`)
+            .replace('<!--/sig-page-->', () => `</div>${newSection}<div class="WordSection3">`)
+            // the section breaks already start new pages
+            .replace(/(<(?:p class="clause-title"|h2) style="[^"]*?)page-break-before: always;/g, '$1')
             .replace('<html>', () => '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">')
             .replace('</head>', () => '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->' + css)
             .replace('<body>', () => '<body><div class="WordSection1">')
-            .replace('</body>', () => `<table id="hdrftrtbl"><tr><td><div style="mso-element:footer" id="f1">${SIGN_BOX}</div></td></tr></table></div></body>`);
+            .replace('</body>', () => `<table id="hdrftrtbl"><tr><td><div style="mso-element:footer" id="f1">${SIGN_BOX}</div><div style="mso-element:footer" id="f0"><p class="MsoFooter">&nbsp;</p></div></td></tr></table></div></body>`);
     }
 
     function downloadTenancyAgreement(format) {
