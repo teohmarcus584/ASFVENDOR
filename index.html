@@ -693,18 +693,10 @@
         </div>
 
         <div id="depositInvoiceStatusRow" style="margin-top: 12px; padding: 12px 16px; background: #f8fafc; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-                <span class="deposit-invoice-count-badge zero" id="depositInvoiceCount">0 invoices</span>
-                <span style="font-size: 0.85rem; color: #64748b;" id="depositInvoiceInfo">No deposit invoice has been generated yet.</span>
-            </div>
+            <span style="font-size: 0.85rem; color: #64748b;" id="depositInvoiceInfo">Generate a deposit invoice to view or print it. Deposit invoices are not saved.</span>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button class="btn btn-deposit" id="generateDepositInvoiceBtn" style="padding: 8px 18px; font-size: 0.85rem;">🧾 Generate Deposit Invoice</button>
             </div>
-        </div>
-
-        <div id="depositInvoiceHistoryWrap" class="deposit-invoice-history" style="display:none;">
-            <div style="font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 8px;">📜 Deposit Invoice History</div>
-            <div id="depositInvoiceHistoryList"></div>
         </div>
 
         <div id="depositHistoryContainer" style="margin-top: 16px; max-height: 340px; overflow-y: auto;">
@@ -897,7 +889,6 @@
     let selectedVendor = null;
     let currentVendorPayments = [];
     let currentVendorDeposits = [];
-    let currentDepositInvoices = [];
     let companySettings = null;
 
     let pendingRentalFile = null;
@@ -1802,8 +1793,7 @@
 
         await Promise.all([
             fetchVendorPayments(vendor.id),
-            fetchVendorDeposits(vendor.id),
-            fetchDepositInvoices(vendor.id)
+            fetchVendorDeposits(vendor.id)
         ]);
 
         clearPaymentAttachment();
@@ -1812,7 +1802,6 @@
         renderPaymentHistory(vendor);
         renderRentalMonthsGrid(vendor);
         renderDepositHistory(vendor);
-        renderDepositInvoiceStatus();
 
         vendorModal.classList.add('active');
     }
@@ -1833,20 +1822,6 @@
             currentVendorDeposits = data || [];
             return currentVendorDeposits;
         } catch (err) { return []; }
-    }
-
-    async function fetchDepositInvoices(vendorId) {
-        try {
-            const { data, error } = await supabase.from('vendor_deposit_invoices')
-                .select('*').eq('vendor_id', vendorId).order('created_at', { ascending: false });
-            if (error) throw error;
-            currentDepositInvoices = data || [];
-            return currentDepositInvoices;
-        } catch (err) {
-            console.warn('Could not load deposit invoices:', err.message);
-            currentDepositInvoices = [];
-            return [];
-        }
     }
 
     function renderAttachmentCell(attachmentUrl) {
@@ -1962,71 +1937,6 @@
         const depositRemaining = Math.max(0, depositRequired - totalDeposit);
         document.getElementById('depositAmount').value = depositRemaining > 0 ? depositRemaining.toFixed(2) : '';
         document.getElementById('depositNote').value = '';
-    }
-
-    function renderDepositInvoiceStatus() {
-        const countBadge = document.getElementById('depositInvoiceCount');
-        const info = document.getElementById('depositInvoiceInfo');
-        const historyWrap = document.getElementById('depositInvoiceHistoryWrap');
-        const historyList = document.getElementById('depositInvoiceHistoryList');
-        if (!countBadge || !info) return;
-
-        const count = currentDepositInvoices.length;
-        countBadge.textContent = `${count} invoice${count !== 1 ? 's' : ''}`;
-        countBadge.classList.toggle('zero', count === 0);
-
-        if (count === 0) {
-            info.textContent = 'No deposit invoice has been generated yet. Click "Generate Deposit Invoice" to create one.';
-            if (historyWrap) historyWrap.style.display = 'none';
-        } else {
-            info.textContent = `${count} deposit invoice${count !== 1 ? 's' : ''} generated for this vendor.`;
-            if (historyWrap) historyWrap.style.display = 'block';
-
-            let html = '';
-            currentDepositInvoices.forEach(inv => {
-                html += `
-                    <div class="deposit-invoice-history-item">
-                        <div>
-                            <span class="inv-no">${escapeHtml(inv.invoice_no)}</span>
-                            <span class="inv-date"> — ${formatDate(inv.issue_date)}</span>
-                            <span style="margin-left: 8px; font-size: 0.75rem; color: #64748b;">
-                                RM ${(parseFloat(inv.deposit_paid) || 0).toFixed(2)} paid / RM ${(parseFloat(inv.deposit_required) || 0).toFixed(2)} required
-                            </span>
-                        </div>
-                        <div class="inv-actions">
-                            <button class="view-btn" data-invoice-id="${inv.id}">👁️ View</button>
-                            <button class="delete-btn" data-invoice-id="${inv.id}">🗑️ Delete</button>
-                        </div>
-                    </div>
-                `;
-            });
-            historyList.innerHTML = html;
-
-            historyList.querySelectorAll('.view-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const inv = currentDepositInvoices.find(i => i.id === btn.dataset.invoiceId);
-                    if (inv) { if (!companySettings) fetchCompanySettings().then(() => renderDepositInvoicePreview(inv)); else renderDepositInvoicePreview(inv); invoiceModal.classList.add('active'); }
-                });
-            });
-            historyList.querySelectorAll('.delete-btn').forEach(btn => {
-                btn.addEventListener('click', () => deleteDepositInvoice(btn.dataset.invoiceId));
-            });
-        }
-    }
-
-    async function deleteDepositInvoice(invoiceId) {
-        const inv = currentDepositInvoices.find(i => i.id === invoiceId);
-        if (!inv) return;
-        if (!confirm(`Delete deposit invoice "${inv.invoice_no}"?`)) return;
-        try {
-            const { error } = await supabase.from('vendor_deposit_invoices').delete().eq('id', invoiceId);
-            if (error) throw error;
-            showToast('Deposit invoice deleted');
-            if (selectedVendor) {
-                await fetchDepositInvoices(selectedVendor.id);
-                renderDepositInvoiceStatus();
-            }
-        } catch (err) { showToast('Error: ' + err.message, true); }
     }
 
     window.deletePayment = async function(paymentId) {
@@ -2736,7 +2646,6 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
             for (const p of currentVendorDeposits) if (p.attachment_url) await deletePaymentFileByUrl(p.attachment_url);
             await supabase.from('vendor_payments').delete().eq('vendor_id', selectedVendor.id);
             await supabase.from('vendor_deposit_payments').delete().eq('vendor_id', selectedVendor.id);
-            await supabase.from('vendor_deposit_invoices').delete().eq('vendor_id', selectedVendor.id);
             const { error } = await supabase.from('vendors').delete().eq('id', selectedVendor.id);
             if (error) throw error;
             showToast('Vendor deleted');
@@ -2744,7 +2653,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
             selectedVendor = null;
             currentVendorPayments = [];
             currentVendorDeposits = [];
-            currentDepositInvoices = [];
+            
             await fetchVendors();
         } catch (err) { showToast('Error: ' + err.message, true); }
     }
@@ -3185,12 +3094,9 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
                 issue_date: issueDate, notes: document.getElementById('editNotes').value.trim()
             };
 
-            const { data, error } = await supabase.from('vendor_deposit_invoices').insert([payload]).select().single();
-            if (error) throw error;
-            showToast('Deposit invoice generated successfully');
-            await fetchDepositInvoices(selectedVendor.id);
-            renderDepositInvoiceStatus();
-            renderDepositInvoicePreview(data);
+            // Deposit invoices are generated on demand and are not stored in Supabase.
+            showToast('Deposit invoice generated');
+            renderDepositInvoicePreview(payload);
             invoiceModal.classList.add('active');
         } catch (err) { showToast('Error: ' + err.message, true); }
         finally { generatingDepositInvoice = false; btn.disabled = false; btn.textContent = '🧾 Generate Deposit Invoice'; }
@@ -3553,7 +3459,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
 
         document.getElementById('closeVendorModal').addEventListener('click', () => {
             vendorModal.classList.remove('active');
-            selectedVendor = null; currentVendorPayments = []; currentVendorDeposits = []; currentDepositInvoices = [];
+            selectedVendor = null; currentVendorPayments = []; currentVendorDeposits = []; 
             clearPaymentAttachment(); clearDepositAttachment();
         });
         document.getElementById('saveVendorBtn').addEventListener('click', saveVendor);
