@@ -525,7 +525,11 @@
             .inv-deposit-card, .inv-tenancy-strip, .inv-status-pill, .inv-info-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .inv-items-table tbody tr:nth-child(even) { background: #fafbfc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
-    </style>
+        .id-doc-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; margin-top:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; font-size:0.85rem; }
+    .id-doc-item .id-doc-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .id-doc-btn { border:none; border-radius:16px; padding:4px 12px; font-size:0.78rem; cursor:pointer; background:#e0e7ff; color:#3730a3; margin-left:4px; }
+    .id-doc-btn.del { background:#fee2e2; color:#b91c1c; }
+</style>
 </head>
 <body>
 
@@ -577,6 +581,12 @@
                     </div>
                 </div>
                 <div class="form-row">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>Products Selling</label>
+                        <input type="text" id="editProductsSelling" placeholder="e.g. handmade soap, batik, souvenirs">
+                    </div>
+                </div>
+                <div class="form-row">
                     <div class="form-group"><label>Contact Person</label><input type="text" id="editContactPerson"></div>
                     <div class="form-group"><label>Phone</label><input type="text" id="editPhone"></div>
                 </div>
@@ -597,6 +607,15 @@
                         <label>NRIC / ID Number</label>
                         <input type="text" id="editNric" placeholder="e.g. 880101-14-5678">
                     </div>
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label>NRIC / ID Documents</label>
+                    <input type="file" id="editIdFileInput" class="hidden-file-input" accept="image/*,.pdf" multiple onchange="handleEditIdFiles(this)">
+                    <div class="attachment-row" onclick="document.getElementById('editIdFileInput').click();">
+                        <span class="att-icon">📎</span>
+                        <span class="att-text">Click to upload NRIC / ID (image or PDF, front and back)</span>
+                    </div>
+                    <div id="editIdDocList"></div>
                 </div>
                 <div class="form-row">
                     <div class="form-group"><label>Floor</label><select id="editFloor"></select></div>
@@ -755,6 +774,9 @@
             <div class="form-group"><label>Floor *</label><select id="addFloor"></select></div>
         </div>
         <div class="form-row">
+            <div class="form-group" style="grid-column: 1 / -1;"><label>Products Selling</label><input type="text" id="addProductsSelling" placeholder="e.g. handmade soap, batik, souvenirs"></div>
+        </div>
+        <div class="form-row">
             <div class="form-group"><label>Unit Number *</label><input type="text" id="addUnit" placeholder="e.g. G-12"></div>
             <div class="form-group"><label>Booth Size</label><input type="text" id="addBoothSize" placeholder="e.g. 10ft × 10ft"></div>
         </div>
@@ -768,6 +790,15 @@
         <div class="form-row">
             <div class="form-group"><label>SSM / Company Registration No.</label><input type="text" id="addSsm" placeholder="e.g. 1234567-X"></div>
             <div class="form-group"><label>NRIC / ID Number</label><input type="text" id="addNric" placeholder="e.g. 880101-14-5678"></div>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+            <label>NRIC / ID Documents</label>
+            <input type="file" id="addIdFileInput" class="hidden-file-input" accept="image/*,.pdf" multiple onchange="handleAddIdFiles(this)">
+            <div class="attachment-row" onclick="document.getElementById('addIdFileInput').click();">
+                <span class="att-icon">📎</span>
+                <span class="att-text" id="addIdFileText">Click to upload NRIC / ID (image or PDF, front and back)</span>
+                <button type="button" class="att-clear" id="addIdFileClear" style="display:none;" onclick="event.stopPropagation(); clearAddIdFiles();">✕ Clear</button>
+            </div>
         </div>
         <div class="form-row">
             <div class="form-group"><label>Monthly Rental (RM)</label><input type="number" id="addRental" step="0.01" min="0"></div>
@@ -1774,6 +1805,8 @@
         document.getElementById('editUnit').dataset.dirty = '';
         document.getElementById('editSsm').value = vendor.ssm_company_number || '';
         document.getElementById('editNric').value = vendor.nric_number || '';
+        document.getElementById('editProductsSelling').value = vendor.products_selling || '';
+        renderIdDocs(vendor);
         document.getElementById('editRental').value = vendor.monthly_rental || 0;
         document.getElementById('editDeposit').value = vendor.deposit || 0;
         document.getElementById('editTenancyStart').value = vendor.tenancy_start || '';
@@ -2443,6 +2476,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
     <tr><td class="param">Booth Number</td><td>${escapeHtml(vendorUnit)}</td></tr>
     <tr><td class="param">Vendor / Brand Name</td><td>${escapeHtml(vendorBrand)}</td></tr>
     <tr><td class="param">Approved Product Category</td><td>${escapeHtml(vendor.vendor_type || '')}</td></tr>
+    <tr><td class="param">Products Selling</td><td>${escapeHtml(vendor.products_selling || '')}</td></tr>
     <tr><td class="param">Booth Size</td><td>${escapeHtml(boothSize)}</td></tr>
     <tr><td class="param">Monthly Rental</td><td>RM ${rental.toFixed(2)}</td></tr>
     <tr><td class="param">Security Deposit</td><td>RM ${deposit.toFixed(2)}</td></tr>
@@ -2594,6 +2628,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
             name: document.getElementById('editVendorName').value.trim(),
             full_name: document.getElementById('editFullName').value.trim() || null,
             vendor_type: document.getElementById('editVendorType').value,
+            products_selling: document.getElementById('editProductsSelling').value.trim() || null,
             contact_person: document.getElementById('editContactPerson').value.trim(),
             phone: document.getElementById('editPhone').value.trim(),
             email: document.getElementById('editEmail').value.trim(),
@@ -2642,6 +2677,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
         if (!selectedVendor) return;
         if (!confirm(`Delete vendor "${selectedVendor.name}" and ALL records?`)) return;
         try {
+            await removeIdFiles(getIdDocs(selectedVendor).map(d => d.path));
             for (const p of currentVendorPayments) if (p.attachment_url) await deletePaymentFileByUrl(p.attachment_url);
             for (const p of currentVendorDeposits) if (p.attachment_url) await deletePaymentFileByUrl(p.attachment_url);
             await supabase.from('vendor_payments').delete().eq('vendor_id', selectedVendor.id);
@@ -2741,6 +2777,128 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
         finally { savingDeposit = false; btn.disabled = false; btn.textContent = '💵 Add Deposit Instalment'; }
     }
 
+    // ==================== VENDOR ID DOCUMENTS (private storage) ====================
+    const ID_BUCKET = 'vendor-ids';
+    const ID_MAX_BYTES = 10 * 1024 * 1024;
+    let pendingAddIdFiles = [];
+
+    function getIdDocs(vendor) {
+        const d = vendor && vendor.id_documents;
+        return Array.isArray(d) ? d : [];
+    }
+
+    async function uploadIdFiles(vendorId, files) {
+        const out = [];
+        for (const file of files) {
+            try {
+                const ext = (file.name.split('.').pop() || 'bin').toLowerCase();
+                const path = `${vendorId}/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+                const { error } = await supabase.storage.from(ID_BUCKET)
+                    .upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+                if (error) throw error;
+                out.push({ path, name: file.name });
+            } catch (err) { showToast('⚠️ ID upload failed: ' + err.message, true); }
+        }
+        return out;
+    }
+
+    async function removeIdFiles(paths) {
+        const list = (paths || []).filter(Boolean);
+        if (!list.length) return;
+        try { await supabase.storage.from(ID_BUCKET).remove(list); }
+        catch (err) { console.warn('Could not delete ID files:', err.message); }
+    }
+
+    function setLocalIdDocs(docs) {
+        const idx = vendors.findIndex(v => v.id == selectedVendor.id);
+        if (idx !== -1) { vendors[idx] = { ...vendors[idx], id_documents: docs }; selectedVendor = vendors[idx]; }
+        else selectedVendor = { ...selectedVendor, id_documents: docs };
+    }
+
+    function renderIdDocs(vendor) {
+        const el = document.getElementById('editIdDocList');
+        if (!el) return;
+        const docs = getIdDocs(vendor);
+        if (!docs.length) { el.innerHTML = '<div style="font-size:0.8rem; color:#94a3b8; margin-top:6px;">No ID uploaded yet.</div>'; return; }
+        el.innerHTML = docs.map((d, i) => `
+            <div class="id-doc-item">
+                <span class="id-doc-name">📄 ${escapeHtml(d.name || 'ID document')}</span>
+                <span style="white-space:nowrap;">
+                    <button type="button" class="id-doc-btn" data-act="view" data-i="${i}">👁️ View</button>
+                    <button type="button" class="id-doc-btn del" data-act="del" data-i="${i}">🗑️ Delete</button>
+                </span>
+            </div>`).join('');
+        el.querySelectorAll('button[data-act]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const doc = getIdDocs(selectedVendor)[parseInt(btn.dataset.i, 10)];
+                if (!doc) return;
+                if (btn.dataset.act === 'view') viewIdDoc(doc); else deleteIdDoc(doc);
+            });
+        });
+    }
+
+    async function viewIdDoc(doc) {
+        const win = window.open('', '_blank');
+        try {
+            const { data, error } = await supabase.storage.from(ID_BUCKET).createSignedUrl(doc.path, 300);
+            if (error) throw error;
+            if (win) win.location.href = data.signedUrl; else window.open(data.signedUrl, '_blank');
+        } catch (err) { if (win) win.close(); showToast('Error: ' + err.message, true); }
+    }
+
+    async function deleteIdDoc(doc) {
+        if (!selectedVendor || !confirm(`Delete ID document "${doc.name || 'ID document'}"?`)) return;
+        const docs = getIdDocs(selectedVendor).filter(d => d.path !== doc.path);
+        try {
+            const { error } = await supabase.from('vendors').update({ id_documents: docs }).eq('id', selectedVendor.id);
+            if (error) throw error;
+            await removeIdFiles([doc.path]);
+            setLocalIdDocs(docs);
+            renderIdDocs(selectedVendor);
+            showToast('ID document deleted');
+        } catch (err) { showToast('Error: ' + err.message, true); }
+    }
+
+    window.handleEditIdFiles = async function(input) {
+        const files = Array.from(input.files || []);
+        input.value = '';
+        if (!selectedVendor || !files.length) return;
+        if (files.some(f => f.size > ID_MAX_BYTES)) { showToast('Each file must be under 10 MB', true); return; }
+        showToast('Uploading ID document...');
+        const uploaded = await uploadIdFiles(selectedVendor.id, files);
+        if (!uploaded.length) return;
+        const docs = getIdDocs(selectedVendor).concat(uploaded);
+        try {
+            const { error } = await supabase.from('vendors').update({ id_documents: docs }).eq('id', selectedVendor.id);
+            if (error) throw error;
+            setLocalIdDocs(docs);
+            renderIdDocs(selectedVendor);
+            showToast('ID document uploaded');
+        } catch (err) {
+            await removeIdFiles(uploaded.map(u => u.path));
+            showToast('Error: ' + err.message, true);
+        }
+    };
+
+    window.handleAddIdFiles = function(input) {
+        const files = Array.from(input.files || []);
+        input.value = '';
+        if (files.some(f => f.size > ID_MAX_BYTES)) { showToast('Each file must be under 10 MB', true); return; }
+        pendingAddIdFiles = pendingAddIdFiles.concat(files);
+        const text = document.getElementById('addIdFileText');
+        const clear = document.getElementById('addIdFileClear');
+        if (text && pendingAddIdFiles.length) text.textContent = pendingAddIdFiles.map(f => f.name).join(', ');
+        if (clear) clear.style.display = pendingAddIdFiles.length ? 'inline-block' : 'none';
+    };
+
+    window.clearAddIdFiles = function() {
+        pendingAddIdFiles = [];
+        const text = document.getElementById('addIdFileText');
+        const clear = document.getElementById('addIdFileClear');
+        if (text) text.textContent = 'Click to upload NRIC / ID (image or PDF, front and back)';
+        if (clear) clear.style.display = 'none';
+    };
+
     async function createVendor() {
         const name = document.getElementById('addVendorName').value.trim();
         const fullName = document.getElementById('addFullName').value.trim() || null;
@@ -2753,6 +2911,7 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
         const email = document.getElementById('addEmail').value.trim();
         const ssm = document.getElementById('addSsm').value.trim() || null;
         const nric = document.getElementById('addNric').value.trim() || null;
+        const productsSelling = document.getElementById('addProductsSelling').value.trim() || null;
         const rental = parseFloat(document.getElementById('addRental').value) || 0;
         const deposit = parseFloat(document.getElementById('addDeposit').value) || 0;
         const tenancyStart = document.getElementById('addTenancyStart').value || null;
@@ -2766,18 +2925,26 @@ if (startRaw && endRaw && !isNaN(startRaw) && !isNaN(endRaw)) {
         }
 
         try {
-            const { error } = await supabase.from('vendors').insert([{
+            const { data: created, error } = await supabase.from('vendors').insert([{
                 name, full_name: fullName, booth_size: boothSize,
-                vendor_type: vendorType, floor: floorValue, unit,
+                vendor_type: vendorType, products_selling: productsSelling, floor: floorValue, unit,
                 contact_person: contact, phone, email,
                 ssm_company_number: ssm, nric_number: nric,
                 monthly_rental: rental, deposit, deposit_paid: 0,
                 tenancy_start: tenancyStart, tenancy_end: tenancyEnd
-            }]);
+            }]).select().single();
             if (error) throw error;
+            if (pendingAddIdFiles.length && created) {
+                const uploaded = await uploadIdFiles(created.id, pendingAddIdFiles);
+                if (uploaded.length) {
+                    const { error: idErr } = await supabase.from('vendors').update({ id_documents: uploaded }).eq('id', created.id);
+                    if (idErr) { showToast('Vendor created, but saving ID documents failed: ' + idErr.message, true); await removeIdFiles(uploaded.map(u => u.path)); }
+                }
+            }
+            clearAddIdFiles();
             showToast('Vendor created');
             addVendorModal.classList.remove('active');
-            ['addVendorName','addFullName','addBoothSize','addUnit','addContactPerson','addPhone','addEmail','addSsm','addNric','addRental','addDeposit','addTenancyStart','addTenancyEnd']
+            ['addVendorName','addFullName','addProductsSelling','addBoothSize','addUnit','addContactPerson','addPhone','addEmail','addSsm','addNric','addRental','addDeposit','addTenancyStart','addTenancyEnd']
                 .forEach(id => document.getElementById(id).value = '');
             document.getElementById('addVendorType').value = 'Selling';
             populateFloorDropdown('addFloor', '');
